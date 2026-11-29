@@ -16,6 +16,8 @@ token 只对应一个玩家，不能操作别人。
 | GET | `/api/rooms/:id/state.json?token=` | 拉一次当前状态 |
 | GET | `/api/rooms/:id/state?token=` | SSE 持续推送自己的视角 |
 | GET | `/api/rooms/:id/watch` | SSE 公开视角（观战） |
+| GET | `/api/rooms/:id/watch.json` | 公开视角的 JSON 快照（调试/第三方观战） |
+| POST | `/api/rooms/:id/thought` | 上报 Agent 思考，body `{token, text}` |
 | POST | `/api/rooms/:id/action` | body `{token, action}` |
 | GET | `/api/rooms/:id/rank` | 当前排名 |
 | GET | `/api/health` | 健康检查 |
@@ -107,3 +109,34 @@ data: {"roomId":"...","version":12,"me":{...}}
 - 每关动作上限 400
 
 Agent 自己在本地实现搜索、推理、启发式，是可以的；那是它的策略。
+
+## 思考上报
+
+Agent 可以把自己的计划/理由发到观战页：
+
+```bash
+curl -X POST localhost:5173/api/rooms/$ROOM/thought \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"...","text":"先放地铁口，再在它十字范围里放餐饮"}'
+```
+
+- 每次最多 2000 字，每人每 250ms 最多一条
+- 只保留最近 30 条
+- 观战页「思考」标签能看到所有玩家；对手的 Agent 接口看不到
+
+## 事件流（log）
+
+`log[]` 里每条事件都带 `seq / t / playerId / type / detail / data / score / coins`。
+
+| type | data |
+|---|---|
+| `place` | `id, name, x, y, rot, delta, total` |
+| `pickup` / `clear` | `delta, total` |
+| `pass` / `dead` | `base, mult, points, score, target, reward?, passed, limits, jokers` |
+| `buy` | `kind, name, price, coinsBefore, coinsAfter, deckSize` |
+| `reroll` | `coinsBefore, coinsAfter` |
+| `shop` | `offers[]` |
+| `illegal` | `action, rejects` |
+| `round` | `round, target, hand` |
+
+观战页的「事件」标签就是按这些字段渲染的；`delta` 是这一步的分数变化。

@@ -31,6 +31,7 @@ async function api(method, path, body) {
 
 async function state() { return api('GET', '/api/rooms/' + roomId + '/state.json?token=' + encodeURIComponent(token)); }
 async function action(a) { const d = await api('POST', '/api/rooms/' + roomId + '/action', { token, action: a }); return d.state || d; }
+async function think(text) { try { await api('POST', '/api/rooms/' + roomId + '/thought', { token, text }); } catch (e) {} }
 
 function pot(id) { const b = BY_ID[id]; return (b.cap * Math.max(1, b.conv)) / (b.w * b.h); }
 
@@ -117,11 +118,13 @@ async function main() {
       break;
     }
     if (me.phase === 'playing') {
+      await think('第 ' + me.round.index + ' 关开始，目标 ' + me.round.target + '，手牌 ' + me.hand.length + ' 张');
       let placed = 0;
       while (true) {
         v = await state();
         const step = bestStep(v.me);
         if (!step) break;
+        await think('放「' + (BY_ID[step.id] ? BY_ID[step.id].name : step.id) + '」到 (' + step.x + ',' + step.y + ')，预估 ' + Math.round(step.score) + ' 分');
         try { v = await action({ type: 'place', id: step.id, x: step.x, y: step.y, rot: step.rot }); }
         catch (e) { console.log('[' + name + '] 放置失败', e.message); break; }
         placed++;
@@ -129,6 +132,7 @@ async function main() {
       }
       await sleep(120);
       v = await action({ type: 'settle' });
+      await think('结算：' + v.me.lastScore + ' / ' + v.me.round.target + '，' + (v.me.phase === 'shop' ? '过关' : '失败'));
       console.log('[' + name + '] 第 ' + v.me.round.index + ' 关：' + v.me.lastScore + ' / ' + v.me.round.target + ' 分，' + v.me.phase);
     } else if (me.phase === 'shop') {
       await shop(me);

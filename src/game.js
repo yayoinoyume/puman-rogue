@@ -40,7 +40,6 @@ function buildRounds(seed) {
 }
 
 function makeExtras(rng, core, n) {
-  const r = ENGINE.coreRange(core);
   const cells = [];
   for (let y = 0; y < ENGINE.GRID; y++) for (let x = 0; x < ENGINE.GRID; x++) {
     if (ENGINE.ringOf(x, y, core) === 1) cells.push([x, y]);
@@ -61,10 +60,7 @@ function makePlots(rng, core, extras, n) {
 }
 
 const START_DECK = ['OneCafe', 'BrandHotel', 'Cinema', 'Arcade', 'Gacha', 'CityGarden', 'Bread', 'Metro', 'BikeStation', 'TrafficStation'];
-function makeStartDeck(rng) {
-  // 固定新手包：保证第一关有供流、有得分点，多个 Agent 的起跑线完全一致
-  return START_DECK.slice();
-}
+function makeStartDeck() { return START_DECK.slice(); }
 
 function drawHand(deck, n, seed) {
   if (deck.length <= n) return deck.slice();
@@ -78,6 +74,7 @@ class Room {
     this.createdAt = Date.now();
     this.players = new Map();
     this.log = [];
+    this.seq = 0;
     this.rounds = buildRounds(this.seed);
     this.version = 1;
   }
@@ -86,13 +83,13 @@ class Room {
     if (this.players.size >= CONFIG.maxPlayers) throw new Error('房间已满');
     const id = 'p' + (this.players.size + 1) + '_' + Math.random().toString(36).slice(2, 8);
     const token = require('crypto').randomBytes(24).toString('hex');
-    const rng = makeRng(this.seed + ':deck:' + id);
     const p = {
       id, name: String(name || 'Agent').slice(0, 24), token,
-      coins: CONFIG.startCoins, deck: makeStartDeck(rng), jokers: [],
+      coins: CONFIG.startCoins, deck: makeStartDeck(), jokers: [],
       roundIndex: 0, roundCfg: null, phase: 'playing',
       layout: null, hand: [], used: {}, shop: null,
-      roundsCleared: 0, lastScore: 0, alive: true, actions: 0, preview: null
+      roundsCleared: 0, lastScore: 0, alive: true, actions: 0,
+      preview: null, thoughts: [], lastActionAt: Date.now(), rejects: 0
     };
     this.players.set(id, p);
     this.beginRound(p);
@@ -111,6 +108,7 @@ class Room {
     p.layout = { core: cfg.core, extras: cfg.extras.map(c => c.slice()), plotTypes: Object.assign({}, cfg.plotTypes), placements: [] };
     p.hand = drawHand(p.deck, cfg.handSize, this.seed + ':hand:' + p.id + ':' + cfg.index);
     this.refreshPreview(p);
+    this.pushLog(p.id, 'round', '第' + cfg.index + '关开始，目标 ' + cfg.target, { round: cfg.index, target: cfg.target, hand: p.hand.slice() });
   }
 
   refreshPreview(p) {
@@ -124,10 +122,31 @@ class Room {
     return null;
   }
 
-  pushLog(playerId, type, detail) {
+  pushLog(playerId, type, detail, data) {
     this.version++;
-    this.log.push({ t: Date.now(), playerId, type, detail });
-    if (this.log.length > 300) this.log.shift();
+    const p = this.players.get(playerId);
+    this.log.push({
+      seq: ++this.seq, t: Date.now(), playerId, type, detail: detail || '',
+      data: data || null,
+      score: p ? Math.round(p.preview ? p.preview.total : p.lastScore) : 0,
+      coins: p ? p.coins : 0
+    });
+    if (this.log.length > 600) this.log.shift();
+  }
+
+  logIllegal(p, action, error) {
+    p.rejects = (p.rejects || 0) + 1;
+    this.pushLog(p.id, 'illegal', error, { action, rejects: p.rejects });
+  }
+
+  think(playerId, text) {
+    const p = this.players.get(playerId);
+    if (!p) throw new Error('玩家不存在');
+    const t = String(text || '').slice(0, 2000);
+    if (!t.trim()) return;
+    p.thoughts.push({ t: Date.now(), text: t });
+    if (p.thoughts.length > 30) p.thoughts.shift();
+    this.version++;
   }
 
   action(playerId, act) {
@@ -136,6 +155,7 @@ class Room {
     if (p.phase === 'dead' || p.phase === 'victory') throw new Error('本局已结束');
     if (!act || typeof act.type !== 'string') throw new Error('动作格式错误');
     p.actions++;
+    p.lastActionAt = Date.now();
     if (p.actions > CONFIG.maxActionsPerRound) throw new Error('本关动作次数超限');
 
     switch (act.type) {
@@ -160,10 +180,16 @@ class Room {
     const x = Math.round(act.x), y = Math.round(act.y), rot = act.rot ? 1 : 0;
     const chk = ENGINE.validatePlacement(p.layout, { id, x, y, rot }, optionsFor(p, 1));
     if (!chk.ok) throw new Error(chk.reason || '位置不合法');
+    const before = p.preview ? p.preview.total : 0;
     p.layout.placements.push({ id, x, y, rot });
     p.used[id] = (p.used[id] || 0) + 1;
     this.refreshPreview(p);
-    this.pushLog(p.id, 'place', id + ' @' + x + ',' + y + (rot ? ' R' : ''));
+    const b = BY_ID[id];
+    this.pushLog(p.id, 'place', '放置「' + (b ? b.name : id) + '」', {
+      id, name: b ? b.name : id, x, y, rot,
+      delta: Math.round((p.preview.total - before) * 10) / 10,
+      total: Math.round(p.preview.total)
+    });
     return this.view(p.id);
   }
 
@@ -175,10 +201,14 @@ class Room {
       return b && ENGINE.footprint(b, pl.rot, pl.x, pl.y).some(([cx, cy]) => cx === x && cy === y);
     });
     if (idx < 0) throw new Error('这里没有建筑');
+    const before = p.preview ? p.preview.total : 0;
     const pl = p.layout.placements.splice(idx, 1)[0];
     p.used[pl.id] = Math.max(0, (p.used[pl.id] || 0) - 1);
     this.refreshPreview(p);
-    this.pushLog(p.id, 'pickup', pl.id);
+    const b = BY_ID[pl.id];
+    this.pushLog(p.id, 'pickup', '收回「' + (b ? b.name : pl.id) + '」', {
+      id: pl.id, x, y, delta: Math.round((p.preview.total - before) * 10) / 10, total: Math.round(p.preview.total)
+    });
     return this.view(p.id);
   }
 
@@ -187,7 +217,7 @@ class Room {
     p.layout.placements = [];
     p.used = {};
     this.refreshPreview(p);
-    this.pushLog(p.id, 'clear', '清空棋盘');
+    this.pushLog(p.id, 'clear', '清空棋盘', { total: 0 });
     return this.view(p.id);
   }
 
@@ -199,17 +229,22 @@ class Room {
     const score = res.total + jm.points;
     p.lastScore = score;
     p.preview = { base: res.rawTotal, mult: jm.mult, points: jm.points, total: score, rows: jm.rows };
+    const breakdown = {
+      base: Math.round(res.rawTotal), mult: Math.round(jm.mult * 1000) / 1000,
+      points: Math.round(jm.points), score: Math.round(score), target: p.roundCfg.target,
+      coins: p.coins, jokers: p.jokers.slice(), limits: p.roundCfg.limits.slice()
+    };
     if (score >= p.roundCfg.target) {
       p.roundsCleared++;
       const reward = CONFIG.passRewardBase + Math.floor((score - p.roundCfg.target) / CONFIG.passRewardPer) + (jm.coinsOnPass || 0);
       p.coins = Math.min(CONFIG.maxCoins, p.coins + reward);
       p.phase = 'shop';
       p.shop = this.genShop(p);
-      this.pushLog(p.id, 'pass', '第' + p.roundCfg.index + '关 ' + Math.round(score) + '/' + p.roundCfg.target);
+      this.pushLog(p.id, 'pass', '第' + p.roundCfg.index + '关通过 ' + Math.round(score) + '/' + p.roundCfg.target + '，+' + reward + ' 金币', Object.assign({ passed: true, reward }, breakdown));
     } else {
       p.alive = false;
       p.phase = 'dead';
-      this.pushLog(p.id, 'dead', '第' + p.roundCfg.index + '关 ' + Math.round(score) + '/' + p.roundCfg.target);
+      this.pushLog(p.id, 'dead', '第' + p.roundCfg.index + '关失败 ' + Math.round(score) + '/' + p.roundCfg.target, Object.assign({ passed: false }, breakdown));
     }
     return this.view(p.id);
   }
@@ -217,9 +252,8 @@ class Room {
   genShop(p) {
     const rng = makeRng(this.seed + ':shop:' + p.id + ':' + p.roundCfg.index + ':' + p.coins);
     const offers = [];
-    const bPool = BUILDING_IDS.filter(id => id !== '');
     for (let i = 0; i < 2; i++) {
-      const id = rng.pick(bPool);
+      const id = rng.pick(BUILDING_IDS);
       const b = BY_ID[id];
       offers.push({ kind: 'building', id, name: b.name, theme: b.theme, price: b.price || 4, sold: false });
     }
@@ -230,6 +264,7 @@ class Room {
       const c = STRAT.BY_CODE[code];
       offers.push({ kind: 'joker', code, name: c.name, theme: c.theme, price: c.price || 4, sold: false });
     }
+    this.pushLog(p.id, 'shop', '商店刷新：' + offers.map(o => o.name + '(' + o.price + ')').join('、'), { offers: offers.map(o => ({ kind: o.kind, name: o.name, price: o.price })) });
     return { offers, rerollCost: CONFIG.rerollCost };
   }
 
@@ -240,6 +275,7 @@ class Room {
     if (!o) throw new Error('没有这个商品');
     if (o.sold) throw new Error('已经买过了');
     if (p.coins < o.price) throw new Error('金币不够');
+    const before = p.coins;
     if (o.kind === 'building') {
       if (p.deck.length >= CONFIG.maxDeck) throw new Error('牌库已满');
       p.deck.push(o.id);
@@ -250,7 +286,11 @@ class Room {
     }
     p.coins -= o.price;
     o.sold = true;
-    this.pushLog(p.id, 'buy', o.name + ' (' + o.price + ')');
+    this.refreshPreview(p);
+    this.pushLog(p.id, 'buy', '购买「' + o.name + '」 ' + o.price + ' 金币', {
+      kind: o.kind, id: o.id || o.code, name: o.name, price: o.price,
+      coinsBefore: before, coinsAfter: p.coins, jokers: p.jokers.slice(), deckSize: p.deck.length
+    });
     return this.view(p.id);
   }
 
@@ -258,8 +298,9 @@ class Room {
     if (p.phase !== 'shop') throw new Error('当前不是商店阶段');
     if (p.coins < p.shop.rerollCost) throw new Error('金币不够');
     p.coins -= p.shop.rerollCost;
+    const before = p.coins + p.shop.rerollCost;
     p.shop = this.genShop(p);
-    this.pushLog(p.id, 'reroll', '重 roll');
+    this.pushLog(p.id, 'reroll', '商店重 roll（-' + CONFIG.rerollCost + ' 金币）', { coinsBefore: before, coinsAfter: p.coins });
     return this.view(p.id);
   }
 
@@ -268,18 +309,17 @@ class Room {
     p.roundIndex++;
     if (p.roundIndex >= CONFIG.maxRound) {
       p.phase = 'victory';
-      this.pushLog(p.id, 'victory', '通关');
+      this.pushLog(p.id, 'victory', '通关', { roundsCleared: p.roundsCleared, score: Math.round(p.lastScore) });
       return this.view(p.id);
     }
     this.beginRound(p);
-    this.pushLog(p.id, 'round', '第' + p.roundCfg.index + '关开始');
     return this.view(p.id);
   }
 
   doGiveup(p) {
     p.alive = false;
     p.phase = 'dead';
-    this.pushLog(p.id, 'giveup', '放弃');
+    this.pushLog(p.id, 'giveup', '放弃本局', { roundsCleared: p.roundsCleared, score: Math.round(p.lastScore) });
     return this.view(p.id);
   }
 
@@ -290,7 +330,8 @@ class Room {
       String(a.id).localeCompare(String(b.id))
     ).map((p, i) => ({
       place: i + 1, id: p.id, name: p.name, roundsCleared: p.roundsCleared,
-      lastScore: Math.round(p.lastScore), alive: p.alive, phase: p.phase
+      lastScore: Math.round(p.lastScore), alive: p.alive, phase: p.phase,
+      actions: p.actions, rejects: p.rejects || 0, lastActionAt: p.lastActionAt || 0
     }));
   }
 
@@ -303,24 +344,26 @@ class Room {
       roundIndex: p.roundIndex, round: cfg, phase: p.phase, layout: p.layout,
       hand: p.hand.slice(), used: Object.assign({}, p.used), shop: p.shop,
       roundsCleared: p.roundsCleared, lastScore: Math.round(p.lastScore), alive: p.alive,
-      preview: p.preview ? { base: Math.round(p.preview.base), mult: p.preview.mult, total: Math.round(p.preview.total), rows: p.preview.rows } : null,
-      actions: p.actions
+      preview: p.preview ? { base: Math.round(p.preview.base), mult: p.preview.mult, points: Math.round(p.preview.points || 0), total: Math.round(p.preview.total), rows: p.preview.rows } : null,
+      actions: p.actions, rejects: p.rejects || 0,
+      thoughts: p.thoughts.slice(-20)
     };
     const players = [...this.players.values()].map(o => ({
       id: o.id, name: o.name, coins: o.coins, roundIndex: o.roundIndex,
       roundsCleared: o.roundsCleared, lastScore: Math.round(o.lastScore),
       alive: o.alive, phase: o.phase, cards: o.layout ? o.layout.placements.length : 0,
-      board: o.layout ? { core: o.layout.core, extras: o.layout.extras, plotTypes: o.layout.plotTypes, placements: o.layout.placements } : null
+      actions: o.actions, rejects: o.rejects || 0, lastActionAt: o.lastActionAt || 0,
+      board: o.layout ? { core: o.layout.core, extras: o.layout.extras, plotTypes: o.layout.plotTypes, placements: o.layout.placements } : null,
+      thoughts: o.thoughts.slice(-10)
     }));
     return {
       roomId: this.id, version: this.version, me, players,
       rank: this.rank(),
-      log: this.log.slice(-40)
+      log: this.log.slice(-80)
     };
   }
 
   watch() {
-    const cfg = null;
     return {
       roomId: this.id, version: this.version,
       rounds: this.rounds.map(r => ({ index: r.index, core: r.core, target: r.target, limits: r.limits })),
@@ -330,10 +373,12 @@ class Room {
         alive: o.alive, phase: o.phase,
         board: o.layout ? { core: o.layout.core, extras: o.layout.extras, plotTypes: o.layout.plotTypes, placements: o.layout.placements } : null,
         preview: o.preview ? Math.round(o.preview.total) : 0,
-        target: o.roundCfg ? o.roundCfg.target : 0
+        target: o.roundCfg ? o.roundCfg.target : 0,
+        actions: o.actions, rejects: o.rejects || 0, lastActionAt: o.lastActionAt || 0,
+        thoughts: o.thoughts.slice(-10)
       })),
       rank: this.rank(),
-      log: this.log.slice(-60)
+      log: this.log.slice(-120)
     };
   }
 }

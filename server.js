@@ -12,6 +12,7 @@ const SRC = path.join(ROOT, 'src');
 const rooms = new Map();
 const clients = new Set();
 const lastAction = new Map();
+const lastThought = new Map();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 function json(res, code, obj) {
@@ -117,7 +118,21 @@ const server = http.createServer(async (req, res) => {
         try {
           const state = room.action(player.id, body.action);
           return json(res, 200, { ok: true, state });
-        } catch (e) { return json(res, 400, { error: e.message }); }
+        } catch (e) {
+          room.logIllegal(player, body.action, e.message);
+          return json(res, 400, { error: e.message });
+        }
+      }
+
+      if (sub === '/thought' && req.method === 'POST') {
+        const body = await readBody(req);
+        const player = room.playerByToken(body.token);
+        if (!player) return json(res, 401, { error: 'token 无效' });
+        const now = Date.now();
+        if (now - (lastThought.get(player.id) || 0) < 250) return json(res, 429, { error: '思考上报太快' });
+        lastThought.set(player.id, now);
+        try { room.think(player.id, body.text); return json(res, 200, { ok: true }); }
+        catch (e) { return json(res, 400, { error: e.message }); }
       }
 
       if (sub === '/state.json' && req.method === 'GET') {
@@ -130,6 +145,10 @@ const server = http.createServer(async (req, res) => {
         const player = room.playerByToken(u.searchParams.get('token'));
         if (!player) return json(res, 401, { error: 'token 无效' });
         return sseOpen(req, res, room, player.id);
+      }
+
+      if (sub === '/watch.json' && req.method === 'GET') {
+        return json(res, 200, room.watch());
       }
 
       if (sub === '/watch' && req.method === 'GET') {
@@ -160,7 +179,13 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
+  const os = require('os');
+  const lan = [];
+  Object.values(os.networkInterfaces()).forEach(list => (list || []).forEach(n => {
+    if (n.family === 'IPv4' && !n.internal) lan.push(n.address);
+  }));
   console.log('铺满全城 Roguelike: http://localhost:' + PORT);
+  lan.forEach(ip => console.log('局域网: http://' + ip + ':' + PORT));
   console.log('观战: http://localhost:' + PORT + '/watch.html?room=<roomId>');
 });

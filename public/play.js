@@ -93,7 +93,10 @@
     }).join('') : '<span class="tag">无</span>';
     $('#jokerCount').textContent = me.jokers.length;
     $('#rank').innerHTML = (V.rank || []).map(r => '<div class="row"><span>' + r.place + '. ' + r.name + '</span><span>' + r.roundsCleared + ' 关 · ' + r.lastScore + ' 分</span></div>').join('');
-    $('#log').innerHTML = (V.log || []).slice().reverse().map(x => '<div>' + (x.detail || x.type) + '</div>').join('');
+    $('#log').innerHTML = (V.log || []).slice().reverse().map(x => {
+      const d = x.data && x.data.delta != null ? ' <b class="' + (x.data.delta >= 0 ? 'ok' : 'bad') + '">' + (x.data.delta >= 0 ? '+' : '') + x.data.delta + '</b>' : '';
+      return '<div>' + (x.detail || x.type) + d + '</div>';
+    }).join('');
   }
 
   function renderShop(me) {

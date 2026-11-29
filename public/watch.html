@@ -4,14 +4,20 @@
 <body>
 <div class="top">
   <div class="brand">观战 <span>铺满全城 Roguelike</span> <span id="roomTag" style="color:var(--muted);font-size:11px"></span></div>
-  <div class="stats"><span>房间 <b id="roomId">-</b></span><span>玩家 <b id="pcount">0</b></span><span>刷新 <b id="tick">-</b></span></div>
+  <div class="stats"><span>房间 <b id="roomId">-</b></span><span>玩家 <b id="pcount">0</b></span><span>版本 <b id="tick">-</b></span></div>
   <div><a href="/"><button>返回首页</button></a></div>
 </div>
-<div class="main" style="grid-template-columns:1fr 300px">
+<div class="main" style="grid-template-columns:1fr 340px">
   <section><div class="watch" id="players"></div></section>
   <aside class="side">
-    <div class="panel"><h3>排名（关卡数 → 最后一关分数）</h3><div class="rank" id="rank"></div></div>
-    <div class="panel"><h3>动作日志</h3><div class="log" id="log" style="max-height:520px"></div></div>
+    <div class="panel" style="flex:1;display:flex;flex-direction:column;min-height:0">
+      <div class="tabs">
+        <button data-tab="events" class="active">事件</button>
+        <button data-tab="thoughts">思考</button>
+        <button data-tab="rank">排名</button>
+      </div>
+      <div id="tabBody" style="overflow:auto;flex:1;min-height:0"></div>
+    </div>
   </aside>
 </div>
 <script src="/src/icons.js"></script>
