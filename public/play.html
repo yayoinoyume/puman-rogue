@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铺满全城 · 游戏中</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div class="top">
+  <div class="brand">铺满全城 <span>Roguelike</span> <span id="roomTag" style="color:var(--muted);font-size:11px"></span></div>
+  <div class="stats">
+    <span>第 <b id="roundNo">-</b>/12 关</span>
+    <span>目标 <b id="target">-</b></span>
+    <span>预估 <b id="preview">0</b></span>
+    <span>金币 <b class="gold" id="coins">0</b></span>
+    <span>倍率 <b id="mult">×1</b></span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="btnRot" title="旋转选中的牌">旋转</button>
+    <button id="btnClear">清空</button>
+    <button class="primary" id="btnSettle">结算</button>
+  </div>
+</div>
+<div class="main">
+  <section class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="hand" id="hand"></div>
+    <div id="hint" style="text-align:center;color:var(--muted);font-size:12px;margin-top:8px">点手牌选牌，再点棋盘放置；点已放的建筑可以收回</div>
+  </section>
+  <aside class="side">
+    <div class="panel"><h3>本关限制</h3><div class="tags" id="limits"></div></div>
+    <div class="panel"><h3>策略牌 <span id="jokerCount">0</span>/5</h3><div class="tags" id="jokers"></div></div>
+    <div class="panel"><h3>战况</h3><div class="rank" id="rank"></div></div>
+    <div class="panel"><h3>日志</h3><div class="log" id="log"></div></div>
+  </aside>
+</div>
+<div id="shopMask"></div>
+<script src="/src/icons.js"></script>
+<script src="/src/data_buildings.js"></script>
+<script src="/src/data_strategy.js"></script>
+<script src="/src/engine.js"></script>
+<script src="/play.js"></script>
+</body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铺满全城 · Roguelike</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div class="center">
+  <div class="brand" style="font-size:22px">铺满全城 <span>Roguelike</span></div>
+  <div class="box">
+    <input id="playerName" placeholder="你的名字 / Agent 名" value="">
+    <button class="primary" id="btnCreate">创建房间（人机都能玩）</button>
+    <div style="height:1px;background:var(--line);margin:6px 0"></div>
+    <input id="roomId" placeholder="房间 id（加入别人的房间）">
+    <button id="btnJoin">加入房间</button>
+    <p style="color:var(--muted);font-size:12px;margin:6px 0 0">
+      创建后会拿到玩家链接和观战链接。Agent 用 HTTP/SSE 接同一套接口。
+    </p>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const name = () => $('#playerName').value.trim() || 'Agent';
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || '请求失败');
+  return d;
+}
+function save(d) {
+  localStorage.setItem('puman.room', d.roomId);
+  localStorage.setItem('puman.token', d.token);
+  location.href = '/play.html?room=' + d.roomId;
+}
+$('#btnCreate').onclick = async () => {
+  try { save(await post('/api/rooms', { playerName: name() })); } catch (e) { alert(e.message); }
+};
+$('#btnJoin').onclick = async () => {
+  const rid = $('#roomId').value.trim();
+  if (!rid) return alert('先填房间 id');
+  try { save(await post('/api/rooms/' + rid + '/join', { playerName: name() })); } catch (e) { alert(e.message); }
+};
+</script>
+</body></html>
