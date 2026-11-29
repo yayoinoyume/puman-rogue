@@ -105,5 +105,5 @@
   });
 
   const es = new EventSource('/api/rooms/' + roomId + '/watch');
-  es.onmessage = e => { try { render(JSON.parse(e.data)); } catch (err) {} };
+  es.onmessage = e => { try { render(JSON.parse(e.data)); } catch (err) { console.error('[watch] render error', err); } };
 })();

@@ -36,7 +36,7 @@ function serveFile(res, file, fallback404) {
   fs.readFile(file, (err, data) => {
     if (err) { if (fallback404) return serveFile(res, path.join(PUBLIC, '404.html'), false); res.writeHead(404); return res.end('Not Found'); }
     const ext = path.extname(file).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600' });
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': (ext === '.html' || ext === '.js' || ext === '.css') ? 'no-store' : 'public, max-age=3600' });
     res.end(data);
   });
 }
