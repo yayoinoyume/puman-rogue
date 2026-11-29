@@ -11,6 +11,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const SRC = path.join(ROOT, 'src');
 const rooms = new Map();
 const clients = new Set();
+const lastAction = new Map();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 function json(res, code, obj) {
@@ -110,6 +111,9 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const player = room.playerByToken(body.token);
         if (!player) return json(res, 401, { error: 'token 无效' });
+        const now = Date.now();
+        if (now - (lastAction.get(player.id) || 0) < 20) return json(res, 429, { error: '操作太快' });
+        lastAction.set(player.id, now);
         try {
           const state = room.action(player.id, body.action);
           return json(res, 200, { ok: true, state });

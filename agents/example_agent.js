@@ -111,7 +111,9 @@ async function main() {
     if (me.phase === 'dead' || me.phase === 'victory') break;
     if (me.phase === 'shop' && me.roundIndex + 1 >= MAX_ROUND) {
       console.log('[' + name + '] 达到 --max，停止');
-      await action({ type: 'giveup' });
+      await sleep(60);
+      try { await action({ type: 'giveup' }); } catch (e) {}
+
       break;
     }
     if (me.phase === 'playing') {

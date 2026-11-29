@@ -1,5 +1,4 @@
-/* 策略牌倍率：移植自 puman 计算器（06_ui.js 的 jokerCtx / applySpec / computeJokerMult）
-   仅用于把策略牌的 +倍率 / ×倍率 算成一个总倍率，不改变引擎的棋盘计分。 */
+/* 策略牌倍率 + 固定加分：移植自 puman 计算器（06_ui.js 的 jokerCtx / applySpec / computeJokerMult） */
 (function (root, factory) {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -156,9 +155,41 @@
     return { add, mul, any };
   }
 
-  /** 自下而上累乘；返回 { mult, rows } */
-  function computeMult(result, layout, jokers, deck, ENGINE, BY_ID, STRAT) {
-    const ctx = buildCtx(result, layout, jokers, deck, ENGINE, BY_ID, STRAT);
+  /* 结算时直接加分的策略牌（只实现不依赖额外系统的） */
+  const FLAT = {
+    GluttonJoker: c => ({ points: 15 * (c.themeCount.food || 0) }),
+    CityObserver: c => ({ points: 10 * c.unique }),
+    MicroDistrict: c => ({ points: 12 * c.one }),
+    EmptyLand: c => ({ points: 10 * Math.max(0, c.empty) }),
+    StreetPerformance: c => ({ points: 15 * (c.themeCount.fun || 0) }),
+    ArrivalTraffic: c => ({ points: 15 * c.trafficFed }),
+    ComboMeal: c => ({ points: 20 * c.foodNeighborName }),
+    WorkingCapital: (c, m) => ({ points: 25 * Math.floor((m.coins || 0) / 10) }),
+    IceCream: () => ({ points: 120 }),
+    SpareRoom: (c, m) => ({ points: (m.hand && m.hand.length) ? 100 : 0 }),
+    PlayJoker: c => ({ points: 10 * c.settleSum }),
+    EcoNetwork: c => ({ points: 15 * c.greenFed }),
+    ClearanceSale: (c, m) => ({ points: (m.coins < 10 ? 30 * (c.themeCount.shop || 0) : 0) }),
+    PickySelection: () => ({ points: 250 }),
+    GoldenJoker: () => ({ coinsOnPass: 3 }),
+    GreenCredit: c => ({ coinsOnPass: Math.floor(c.greenFed / 2) }),
+    MerchSales: c => ({ coinsOnPass: (c.funMaxSettle >= 3 ? 2 : 0) })
+  };
+  const FLAT_KEYS = new Set(Object.keys(FLAT));
+
+  function flatFromCtx(ctx, jokers, me) {
+    let points = 0, coinsOnPass = 0;
+    jokers.forEach(code => {
+      const fn = FLAT[code];
+      if (!fn) return;
+      const out = fn(ctx, me || {});
+      points += out.points || 0;
+      coinsOnPass += out.coinsOnPass || 0;
+    });
+    return { points, coinsOnPass };
+  }
+
+  function multFromCtx(ctx, jokers, STRAT) {
     const rows = [];
     let v = 1, skip = -1;
     for (let i = 0; i < jokers.length; i++) {
@@ -194,5 +225,16 @@
     return { mult: Math.max(0, v), rows };
   }
 
-  return { computeMult, buildCtx, applySpec, condOK };
+  function computeMult(result, layout, jokers, deck, ENGINE, BY_ID, STRAT) {
+    return multFromCtx(buildCtx(result, layout, jokers, deck, ENGINE, BY_ID, STRAT), jokers, STRAT);
+  }
+
+  function computeAll(result, layout, jokers, deck, ENGINE, BY_ID, STRAT, me) {
+    const ctx = buildCtx(result, layout, jokers, deck, ENGINE, BY_ID, STRAT);
+    const m = multFromCtx(ctx, jokers, STRAT);
+    const f = flatFromCtx(ctx, jokers, me);
+    return { mult: m.mult, rows: m.rows, points: f.points, coinsOnPass: f.coinsOnPass, ctx };
+  }
+
+  return { computeMult, computeAll, buildCtx, applySpec, condOK, FLAT_KEYS };
 });

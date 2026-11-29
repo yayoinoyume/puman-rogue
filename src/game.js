@@ -115,8 +115,8 @@ class Room {
 
   refreshPreview(p) {
     const base = ENGINE.evaluate(p.layout, optionsFor(p, 1));
-    const jm = JOKER.computeMult(base, p.layout, p.jokers, p.deck, ENGINE, BY_ID, STRAT);
-    p.preview = { base: base.total, mult: jm.mult, total: base.total * jm.mult, rows: jm.rows };
+    const jm = JOKER.computeAll(base, p.layout, p.jokers, p.deck, ENGINE, BY_ID, STRAT, { coins: p.coins, hand: p.hand });
+    p.preview = { base: base.total, mult: jm.mult, points: jm.points, total: base.total * jm.mult + jm.points, rows: jm.rows };
   }
 
   playerByToken(token) {
@@ -135,9 +135,6 @@ class Room {
     if (!p) throw new Error('玩家不存在');
     if (p.phase === 'dead' || p.phase === 'victory') throw new Error('本局已结束');
     if (!act || typeof act.type !== 'string') throw new Error('动作格式错误');
-    const now = Date.now();
-    if (now - (p.lastActionAt || 0) < 20) throw new Error('操作太快');
-    p.lastActionAt = now;
     p.actions++;
     if (p.actions > CONFIG.maxActionsPerRound) throw new Error('本关动作次数超限');
 
@@ -197,14 +194,14 @@ class Room {
   doSettle(p) {
     if (p.phase !== 'playing') throw new Error('当前阶段不能结算');
     const base = ENGINE.evaluate(p.layout, optionsFor(p, 1));
-    const jm = JOKER.computeMult(base, p.layout, p.jokers, p.deck, ENGINE, BY_ID, STRAT);
+    const jm = JOKER.computeAll(base, p.layout, p.jokers, p.deck, ENGINE, BY_ID, STRAT, { coins: p.coins, hand: p.hand });
     const res = ENGINE.evaluate(p.layout, optionsFor(p, jm.mult));
-    const score = res.total;
+    const score = res.total + jm.points;
     p.lastScore = score;
-    p.preview = { base: res.rawTotal, mult: jm.mult, total: score, rows: jm.rows };
+    p.preview = { base: res.rawTotal, mult: jm.mult, points: jm.points, total: score, rows: jm.rows };
     if (score >= p.roundCfg.target) {
       p.roundsCleared++;
-      const reward = CONFIG.passRewardBase + Math.floor((score - p.roundCfg.target) / CONFIG.passRewardPer);
+      const reward = CONFIG.passRewardBase + Math.floor((score - p.roundCfg.target) / CONFIG.passRewardPer) + (jm.coinsOnPass || 0);
       p.coins = Math.min(CONFIG.maxCoins, p.coins + reward);
       p.phase = 'shop';
       p.shop = this.genShop(p);
@@ -227,7 +224,7 @@ class Room {
       offers.push({ kind: 'building', id, name: b.name, theme: b.theme, price: b.price || 4, sold: false });
     }
     const owned = new Set(p.jokers);
-    const jPool = STRAT.cards.filter(c => !owned.has(c.code)).map(c => c.code);
+    const jPool = STRAT.cards.filter(c => !owned.has(c.code) && (JOKER.FLAT_KEYS.has(c.code) || (c.spec && (c.spec.add || c.spec.mul || c.spec.copy || c.spec.eatAbove)))).map(c => c.code);
     if (jPool.length) {
       const code = rng.pick(jPool);
       const c = STRAT.BY_CODE[code];
