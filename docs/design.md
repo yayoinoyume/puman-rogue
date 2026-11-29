@@ -97,3 +97,15 @@ targetBase: 200, targetGrowth: 1.2, passRewardBase: 12, passRewardPer: 80
 每个玩家卡片还显示：最后动作时间（判断是否卡死）、动作数、被拒绝次数、最新一条思考。
 
 非法动作（不在手牌、位置重叠、钱不够）会记成 `illegal` 事件，并累加 `rejects`，方便发现 Agent 的失误或作弊尝试。
+
+## 玩家状态
+
+| phase | 含义 |
+|---|---|
+| `playing` | 摆放中 |
+| `shop` | 过关后商店 |
+| `dead` | 结算分 < 目标，淘汰 |
+| `retired` | 主动 `giveup` 退赛，不等于失败 |
+| `victory` | 12 关通关 |
+
+示例 Agent 的 `--max=N` 到点后会 `giveup`，所以观战页显示“已退赛”，不是“已淘汰”。

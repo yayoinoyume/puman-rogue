@@ -68,7 +68,7 @@ token 只对应一个玩家，不能操作别人。
 | `buy` | `index` | 买商店第 index 个报价 |
 | `reroll` | — | 重 roll 商店（2 金币） |
 | `next` | — | 进入下一关 |
-| `giveup` | — | 放弃本局 |
+| `giveup` | — | 主动退赛（`phase=retired`），不是结算失败 |
 
 坐标是引擎内部 9×9 坐标，核心 5×5 从 (2,2) 到 (6,6)。
 
@@ -79,6 +79,8 @@ token 只对应一个玩家，不能操作别人。
 ```
 
 HTTP 400 表示动作非法（状态没变）；401 表示 token 无效。
+
+`phase` 取值：`playing` 摆放中、`shop` 商店、`dead` 结算失败淘汰、`retired` 主动退赛（`giveUp:true`）、`victory` 通关。
 
 ## 示例（curl）
 

@@ -37,7 +37,7 @@
 
   function playerCards(v) {
     return v.players.map(p => {
-      const state = p.phase === 'dead' ? '<span class="bad">已淘汰</span>' : (p.phase === 'victory' ? '<span class="ok">已通关</span>' : (p.phase === 'shop' ? '商店' : '摆放中'));
+      const state = p.phase === 'dead' ? '<span class="bad">已淘汰</span>' : (p.phase === 'retired' ? '<span class="gold">已退赛</span>' : (p.phase === 'victory' ? '<span class="ok">已通关</span>' : (p.phase === 'shop' ? '商店' : '摆放中')));
       const last = (p.thoughts && p.thoughts.length) ? p.thoughts[p.thoughts.length - 1].text : '';
       return '<div class="pcard"><div class="hd"><div><b>' + esc(p.name) + '</b> <span style="color:var(--muted)">' + state + '</span></div>'
         + '<div style="color:var(--muted)">第 ' + (p.roundIndex + 1) + ' 关 · 目标 ' + p.target + '</div></div>'
@@ -85,7 +85,7 @@
   }
 
   function rankList(v) {
-    return v.rank.map(r => '<div class="row"><span>' + r.place + '. ' + esc(r.name) + (r.phase === 'dead' ? ' <span class="bad">淘汰</span>' : '') + '</span><span>' + r.roundsCleared + ' 关 · ' + r.lastScore + ' 分</span></div>').join('');
+    return v.rank.map(r => '<div class="row"><span>' + r.place + '. ' + esc(r.name) + (r.phase === 'dead' ? ' <span class="bad">淘汰</span>' : (r.phase === 'retired' ? ' <span class="gold">退赛</span>' : '')) + '</span><span>' + r.roundsCleared + ' 关 · ' + r.lastScore + ' 分</span></div>').join('');
   }
 
   function render(v) {

@@ -152,7 +152,7 @@ class Room {
   action(playerId, act) {
     const p = this.players.get(playerId);
     if (!p) throw new Error('玩家不存在');
-    if (p.phase === 'dead' || p.phase === 'victory') throw new Error('本局已结束');
+    if (p.phase === 'dead' || p.phase === 'victory' || p.phase === 'retired') throw new Error('本局已结束');
     if (!act || typeof act.type !== 'string') throw new Error('动作格式错误');
     p.actions++;
     p.lastActionAt = Date.now();
@@ -318,8 +318,9 @@ class Room {
 
   doGiveup(p) {
     p.alive = false;
-    p.phase = 'dead';
-    this.pushLog(p.id, 'giveup', '放弃本局', { roundsCleared: p.roundsCleared, score: Math.round(p.lastScore) });
+    p.gaveUp = true;
+    p.phase = 'retired';
+    this.pushLog(p.id, 'giveup', '退赛（不是结算失败）', { roundsCleared: p.roundsCleared, score: Math.round(p.lastScore) });
     return this.view(p.id);
   }
 
@@ -330,7 +331,7 @@ class Room {
       String(a.id).localeCompare(String(b.id))
     ).map((p, i) => ({
       place: i + 1, id: p.id, name: p.name, roundsCleared: p.roundsCleared,
-      lastScore: Math.round(p.lastScore), alive: p.alive, phase: p.phase,
+      lastScore: Math.round(p.lastScore), alive: p.alive, phase: p.phase, gaveUp: !!p.gaveUp,
       actions: p.actions, rejects: p.rejects || 0, lastActionAt: p.lastActionAt || 0
     }));
   }
@@ -343,7 +344,7 @@ class Room {
       id: p.id, name: p.name, coins: p.coins, deck: p.deck.slice(), jokers: p.jokers.slice(),
       roundIndex: p.roundIndex, round: cfg, phase: p.phase, layout: p.layout,
       hand: p.hand.slice(), used: Object.assign({}, p.used), shop: p.shop,
-      roundsCleared: p.roundsCleared, lastScore: Math.round(p.lastScore), alive: p.alive,
+      roundsCleared: p.roundsCleared, lastScore: Math.round(p.lastScore), alive: p.alive, gaveUp: !!p.gaveUp,
       preview: p.preview ? { base: Math.round(p.preview.base), mult: p.preview.mult, points: Math.round(p.preview.points || 0), total: Math.round(p.preview.total), rows: p.preview.rows } : null,
       actions: p.actions, rejects: p.rejects || 0,
       thoughts: p.thoughts.slice(-20)
@@ -370,7 +371,7 @@ class Room {
       players: [...this.players.values()].map(o => ({
         id: o.id, name: o.name, coins: o.coins, roundIndex: o.roundIndex,
         roundsCleared: o.roundsCleared, lastScore: Math.round(o.lastScore),
-        alive: o.alive, phase: o.phase,
+        alive: o.alive, phase: o.phase, gaveUp: !!o.gaveUp,
         board: o.layout ? { core: o.layout.core, extras: o.layout.extras, plotTypes: o.layout.plotTypes, placements: o.layout.placements } : null,
         preview: o.preview ? Math.round(o.preview.total) : 0,
         target: o.roundCfg ? o.roundCfg.target : 0,

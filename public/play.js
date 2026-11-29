@@ -131,8 +131,7 @@
     $('#btnSettle').disabled = me.phase !== 'playing';
     $('#btnClear').disabled = me.phase !== 'playing';
     renderBoard(me); renderHand(me); renderSide(me); renderShop(me);
-    if (me.phase === 'dead') showEnd(me);
-    if (me.phase === 'victory') showEnd(me);
+    if (me.phase === 'dead' || me.phase === 'victory' || me.phase === 'retired') showEnd(me);
   }
 
   function showEnd(me) {
