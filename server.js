@@ -91,8 +91,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/rooms' && req.method === 'POST') {
       const body = await readBody(req);
       const room = new Room(newId(3), newId(8));
-      const player = room.join(body.playerName || 'Agent');
       rooms.set(room.id, room);
+      if (body.spectate) {
+        return json(res, 200, { roomId: room.id, spectate: true, watchUrl: '/watch.html?room=' + room.id });
+      }
+      const player = room.join(body.playerName || 'Agent');
       return json(res, 200, { roomId: room.id, playerId: player.id, token: player.token, watchUrl: '/watch.html?room=' + room.id });
     }
 

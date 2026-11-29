@@ -72,7 +72,7 @@ function bestStep(me) {
       const trial = { core: me.layout.core, extras: me.layout.extras, plotTypes: me.layout.plotTypes, placements: me.layout.placements.concat([c]) };
       const t = ENGINE.evaluate(trial, opt).total;
       const key = cov * 1000 + t;
-      if (!best || key > best.key) best = { ...c, key };
+      if (!best || key > best.key) best = { ...c, key, score: t };
     }
   }
   if (best) return best;
@@ -124,7 +124,7 @@ async function main() {
         v = await state();
         const step = bestStep(v.me);
         if (!step) break;
-        await think('放「' + (BY_ID[step.id] ? BY_ID[step.id].name : step.id) + '」到 (' + step.x + ',' + step.y + ')，预估 ' + Math.round(step.score) + ' 分');
+        await think('放「' + (BY_ID[step.id] ? BY_ID[step.id].name : step.id) + '」到 (' + step.x + ',' + step.y + ')，预估 ' + (Number.isFinite(step.score) ? Math.round(step.score) : '?') + ' 分');
         try { v = await action({ type: 'place', id: step.id, x: step.x, y: step.y, rot: step.rot }); }
         catch (e) { console.log('[' + name + '] 放置失败', e.message); break; }
         placed++;

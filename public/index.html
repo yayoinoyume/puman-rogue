@@ -6,10 +6,12 @@
   <div class="brand" style="font-size:22px">铺满全城 <span>Roguelike</span></div>
   <div class="box">
     <input id="playerName" placeholder="你的名字 / Agent 名" value="">
-    <button class="primary" id="btnCreate">创建房间（人机都能玩）</button>
+    <button class="primary" id="btnCreate">创建并加入（自己玩）</button>
+    <button id="btnSpectate">只创建房间（纯观战）</button>
     <div style="height:1px;background:var(--line);margin:6px 0"></div>
-    <input id="roomId" placeholder="房间 id（加入别人的房间）">
-    <button id="btnJoin">加入房间</button>
+    <input id="roomId" placeholder="房间 id（加入或观战）">
+    <button id="btnJoin">加入房间（作为玩家）</button>
+    <button id="btnWatch">只看不加入（观战）</button>
     <p style="color:var(--muted);font-size:12px;margin:6px 0 0">
       创建后会拿到玩家链接和观战链接。Agent 用 HTTP/SSE 接同一套接口。
     </p>
@@ -31,6 +33,17 @@ function save(d) {
 }
 $('#btnCreate').onclick = async () => {
   try { save(await post('/api/rooms', { playerName: name() })); } catch (e) { alert(e.message); }
+};
+$('#btnSpectate').onclick = async () => {
+  try {
+    const d = await post('/api/rooms', { spectate: true });
+    location.href = d.watchUrl;
+  } catch (e) { alert(e.message); }
+};
+$('#btnWatch').onclick = () => {
+  const rid = $('#roomId').value.trim();
+  if (!rid) return alert('先填房间 id');
+  location.href = '/watch.html?room=' + encodeURIComponent(rid);
 };
 $('#btnJoin').onclick = async () => {
   const rid = $('#roomId').value.trim();

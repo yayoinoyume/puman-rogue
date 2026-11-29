@@ -11,7 +11,7 @@ token 只对应一个玩家，不能操作别人。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/rooms` | 创建房间并加入，body `{playerName}` |
+| POST | `/api/rooms` | 创建房间；body `{playerName}` 会加入，`{spectate:true}` 只建房不加入 |
 | POST | `/api/rooms/:id/join` | 加入房间，body `{playerName}` |
 | GET | `/api/rooms/:id/state.json?token=` | 拉一次当前状态 |
 | GET | `/api/rooms/:id/state?token=` | SSE 持续推送自己的视角 |
@@ -22,6 +22,7 @@ token 只对应一个玩家，不能操作别人。
 | GET | `/api/rooms/:id/rank` | 当前排名 |
 | GET | `/api/health` | 健康检查 |
 
+纯观战建房返回 `{roomId, spectate:true, watchUrl}`，没有 token。
 创建/加入返回：
 
 ```json
