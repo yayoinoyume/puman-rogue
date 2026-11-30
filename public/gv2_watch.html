@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铺满全城 · LLM 对战</title>
+<style>
+:root{--bg:#081714;--panel:#0f2622;--panel2:#13312b;--ink:#f2f5f3;--muted:#9ab3ac;--line:rgba(242,245,243,.12);--gold:#f4b829;--green:#30a46c;--red:#e5484d;--blue:#2f7df6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(900px 500px at 50% -10%,rgba(244,184,41,.08),transparent 60%),var(--bg);color:var(--ink);font:13px/1.5 "Noto Sans SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+.brand{font-weight:900;letter-spacing:.5px}
+.brand span{color:var(--gold)}
+.meta{color:var(--muted);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.meta b{color:var(--ink)}
+main{display:grid;grid-template-columns:1fr 1fr 320px;gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:1100px){main{grid-template-columns:1fr 1fr}.side{grid-column:1/-1}}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.pcard .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.pcard .nm{font-weight:800;font-size:15px}
+.pcard .ph{color:var(--muted);font-size:12px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:8px}
+.stats b{color:var(--ink)}
+.board{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;aspect-ratio:1;max-width:520px;margin:0 auto}
+.cell{position:relative;border-radius:3px;background:#07120f;border:1px solid rgba(255,255,255,.035);display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.cell.on{background:#10241f}
+.cell.plot-high{background:rgba(244,184,41,.16);border-color:rgba(244,184,41,.35)}
+.cell.plot-river{background:rgba(47,125,246,.18);border-color:rgba(47,125,246,.35)}
+.cell.plot-monument{background:rgba(48,164,108,.18);border-color:rgba(48,164,108,.35)}
+.cell.cover{background:#1a3a32}
+.cell img{width:92%;height:92%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.55))}
+.hand{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;justify-content:center}
+.hcard{display:flex;align-items:center;gap:5px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-size:11px;color:var(--muted)}
+.hcard img{width:26px;height:26px;object-fit:contain}
+.thought{margin-top:8px;padding:8px 10px;border-left:2px solid var(--gold);background:rgba(244,184,41,.05);border-radius:0 8px 8px 0;color:#d9e6e1;font-size:12px;min-height:34px}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:0;display:flex;flex-direction:column}
+.panel h3{margin:0 0 8px;font-size:11px;letter-spacing:1px;color:var(--muted);font-weight:700}
+#log{overflow:auto;flex:1;min-height:0;font-size:12px}
+#log div{padding:5px 0;border-bottom:1px dashed rgba(255,255,255,.05);color:#cfe0da}
+#log .a{color:var(--gold);font-weight:700}
+#log .b{color:#7fc4ff;font-weight:700}
+#log .t{color:var(--muted);font-size:11px}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.badge.live{color:#6ee7b7;border-color:rgba(110,231,183,.4)}
+.badge.end{color:#ffb3b3;border-color:rgba(255,107,107,.35)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">铺满全城 <span>LLM 对战</span></div>
+  <div class="meta">
+    <span>模型 <b id="model">-</b></span>
+    <span>种子 <b id="seed">-</b></span>
+    <span>步数 <b id="steps">0</b></span>
+    <span id="status" class="badge live">连接中</span>
+  </div>
+</header>
+<main>
+  <section id="players" style="display:contents"></section>
+  <aside class="side">
+    <div class="panel" style="flex:1">
+      <h3>动作日志</h3>
+      <div id="log"></div>
+    </div>
+  </aside>
+</main>
+<script>
+let A = { B_ICONS: {}, ASSETS_B: {}, BUILDINGS: [] };
+const B = {};
+let last = null;
+
+function img(id) { const f = A.B_ICONS[id]; return A.ASSETS_B[f] || ''; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function time(t) { const d = new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2); }
+function phaseName(p) { return ({ playing: '摆放中', play: '摆放中', shop: '商店', event: '事件', gameover: '已结束', victory: '通关' })[p] || p || '-'; }
+
+function boardHtml(obs) {
+  if (!obs || !obs.board) return '<div style="color:var(--muted);padding:20px;text-align:center">等待第一帧…</div>';
+  const active = new Set((obs.board.activeCells || []).map(c => c.x + ',' + c.y));
+  const plot = obs.board.plotTypes || {};
+  const cells = {};
+  (obs.board.placements || []).forEach(pl => {
+    const b = B[pl.id] || { w: 1, h: 1 };
+    const w = pl.rot ? b.h : b.w, h = pl.rot ? b.w : b.h;
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) cells[(pl.x + dx) + ',' + (pl.y + dy)] = { pl, anchor: dx === 0 && dy === 0 };
+  });
+  let out = '';
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+    const k = x + ',' + y, on = active.has(k);
+    const c = cells[k];
+    const p = plot[k] || 'normal';
+    const cls = 'cell' + (on ? ' on' : '') + (p !== 'normal' ? ' plot-' + p : '') + (c && !c.anchor ? ' cover' : '');
+    out += '<div class="' + cls + '">' + (c && c.anchor ? '<img src="' + img(c.pl.id) + '" alt="">' : '') + '</div>';
+  }
+  return out;
+}
+
+function handHtml(obs) {
+  if (!obs || !obs.hand) return '';
+  return obs.hand.map(c => '<div class="hcard"><img src="' + img(c.id) + '" alt=""><span>' + esc(c.name) + '</span></div>').join('');
+}
+
+function card(p) {
+  const o = p.obs || {};
+  const scale = o.targetScore ? Math.min(100, Math.round((o.stageScore || 0) / o.targetScore * 100)) : 0;
+  return '<div class="pcard">'
+    + '<div class="hd"><div class="nm">' + esc(p.name) + '</div><div class="ph">' + (p.done ? '<span class="badge end">已结束</span>' : '<span class="badge live">' + phaseName(o.phase) + '</span>') + '</div></div>'
+    + '<div class="stats">'
+    + '<span>第 <b>' + (o.stageNumber || '-') + '</b> 关</span>'
+    + '<span>目标 <b>' + (o.targetScore || '-') + '</b></span>'
+    + '<span>本关 <b>' + (o.stageScore || 0) + '</b></span>'
+    + '<span>总分 <b>' + (o.totalRunScore || 0) + '</b></span>'
+    + '<span>金币 <b style="color:var(--gold)">' + (o.coins || 0) + '</b></span>'
+    + '<span>结算 <b>' + (o.settlesLeft || 0) + '</b></span>'
+    + '</div>'
+    + '<div class="board">' + boardHtml(o) + '</div>'
+    + '<div class="hand">' + handHtml(o) + '</div>'
+    + '<div class="thought">💭 ' + esc(p.thought || '等待思考…') + '</div>'
+    + '</div>';
+}
+
+function render(s) {
+  last = s;
+  document.getElementById('model').textContent = s.model + ' / ' + s.reasoning;
+  document.getElementById('seed').textContent = s.seed;
+  document.getElementById('steps').textContent = s.steps;
+  const st = document.getElementById('status');
+  st.textContent = s.running ? '对局进行中' : '对局结束';
+  st.className = 'badge ' + (s.running ? 'live' : 'end');
+  const players = document.getElementById('players');
+  players.innerHTML = s.players.map(card).join('');
+  const log = document.getElementById('log');
+  log.innerHTML = s.log.slice().reverse().map(e => '<div><span class="t">' + time(e.t) + '</span> <span class="' + (e.agent === 'A' ? 'a' : 'b') + '">' + e.agent + '</span> ' + esc(e.text) + '</div>').join('');
+}
+
+async function loadAssets() {
+  try { A = await (await fetch('/api/assets')).json(); } catch (e) {}
+  (A.BUILDINGS || []).forEach(b => B[b.id] = b);
+}
+async function tick() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    render(s);
+  } catch (e) {
+    const st = document.getElementById('status'); st.textContent = '连接失败'; st.className = 'badge end';
+  }
+}
+loadAssets().then(tick);
+setInterval(tick, 1200);
+</script>
+</body>
+</html>

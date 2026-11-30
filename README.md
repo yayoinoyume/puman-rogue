@@ -33,3 +33,15 @@ node agents/llm_agent_gv2.js --steps=8 --model=group/hy4-flash --reasoning=high
 - 每次决策把 observation + 预估收益最高的 12 个候选摆法发给模型，模型返回 JSON 动作
 - API Key 默认从 \`~/.pi/agent/models.json\` 的 cpamp provider 读取，也可以用 \`MAGPIE_API_KEY\` 覆盖
 - 日志写到 \`test/llm_run.json\`
+
+## 局域网观战（LLM 自动对局）
+
+\`\`\`bash
+node server_gv2.js
+# 浏览器打开 http://<手机IP>:5180
+\`\`\`
+
+- 两个 Agent 用 \`group/hy4-flash\`（reasoning: high）自动对局，没有人为步数上限（只有 600 步防死循环）
+- 观战页实时显示两个棋盘、手牌、分数、最新思考和动作日志
+- 环境变量：\`PORT\`、\`SEED\`、\`PUMAN_MODEL\`、\`PUMAN_REASONING\`、\`MAX_STEPS\`
+- 停止：\`kill $(cat /tmp/gv2-watch.pid)\`
