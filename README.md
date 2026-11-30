@@ -38,10 +38,10 @@ node agents/llm_agent_gv2.js --steps=8 --model=group/hy4-flash --reasoning=high
 
 \`\`\`bash
 node server_gv2.js
-# 浏览器打开 http://<手机IP>:5180
+# 浏览器打开 http://<手机IP>:5180/?llm=1
 \`\`\`
 
 - 两个 Agent 用 \`group/hy4-flash\`（reasoning: high）自动对局，没有人为步数上限（只有 600 步防死循环）
-- 观战页实时显示两个棋盘、手牌、分数、最新思考和动作日志
+- 直接用 game-v2 页面自身的导播台/四宫格观战，没有第二套 UI
 - 环境变量：\`PORT\`、\`SEED\`、\`PUMAN_MODEL\`、\`PUMAN_REASONING\`、\`MAX_STEPS\`
 - 停止：\`kill $(cat /tmp/gv2-watch.pid)\`
