@@ -440,6 +440,11 @@
   .plot-pick-cell.target-sel { outline: 2.5px solid var(--accent); background: rgba(244, 184, 41, 0.32) !important; color: #fff !important; transform: scale(1.06); z-index: 5; }
   .plot-confirm-bar { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 
+
+/* Quad view: fill the available height instead of hugging content */
+.quad-grid{flex:1 1 auto;min-height:0;grid-auto-rows:1fr;align-content:stretch}
+.quad-grid>.table-stage{height:100%;justify-content:space-between}
+.quad-grid .mini-board{width:100%;max-width:100%}
 </style>
 </head>
 <body>
@@ -2433,7 +2438,7 @@
           <strong style="font-size:13px;">${r.agent.name} <span style="font-family:var(--font-mono);color:var(--chip-gold);font-size:11px;">A${s.ante}-${s.blindIdx+1}</span></strong>
           <button data-focus="${r.agentId}" class="btn-brass" style="padding:3px 8px;font-size:10px;">切主镜</button>
         </div>
-        <div style="display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center;">
+        <div style="display:grid;grid-template-columns:clamp(150px,26vh,320px) 1fr;gap:10px;align-items:center;">
           <div class="mini-board" style="grid-template-columns:repeat(${s.board.core},1fr);">${cells}</div>
           <div style="font-size:11px;display:flex;flex-direction:column;gap:5px;">
             <div style="font-family:var(--font-mono);">本关 <strong>${s.stageScore}/${s.targetScore}</strong> · 倍率 <strong style="color:#fca5a5;">×${ev.mult}</strong></div>
